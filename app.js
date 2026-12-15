@@ -1,4 +1,4 @@
-/* Inventory application logic — v5.1.5 */
+/* Inventory application logic — v5.1.7 */
 'use strict';
 const ROLES=[
  ['prod','PRODMAST — Master barang','PRODMAST'],['stm113','STM G113','STM'],['stm294','STM G294','STM'],['stm295','STM G295','STM'],
@@ -284,6 +284,8 @@ function buildMasterPB(processDate=new Date(),onProgress=()=>{}){
  const loc1=stmLocationMap(stmRows.filter(o=>text(value(o,'LOKASI')).padStart(2,'0')==='01'));
  const hr=firstMap(allRows('hrgbeli'));
  const hpg=firstMap(allRows('hpg'));
+ const sup=firstMap(allRows('supmast'),'SUPCO');
+ const leadById=new Map();
  const par=firstMap(filterWarehouse(allRows('par113'),'G113'));
  const lppRows=allRows('lppplano');
  const lppMap=firstMap(lppRows,'PLU');
@@ -311,7 +313,8 @@ function buildMasterPB(processDate=new Date(),onProgress=()=>{}){
    const cur=slMap.get(id)||{po:0,bpb:0};cur.po+=qty;cur.bpb+=bpb;slMap.set(id,cur);
   }
  }
- const headers=['PRDCD','DESC','ZONA','ALAMAT','FRAC','ACOST','KDSB','CATCODE','FK','PKM','LPP','MEAN','PO OUT','PTAG','SALES','REORDER','REORDER CTN','PB PCS','PB CTN','RP','KEBTOKO','STD PKM','STD DSI','CEK','MAX PB (xPKM)','SL','STOCK OUT','DSI STK','KEB','PKM2','KET Promo','Jenis Promo','Awal Promo','Akhir Promo'];
+ const headers=['PRDCD','DESC','ZONA','ALAMAT','FRAC','ACOST','KDSB','CATCODE','FK','PKM','LPP','MEAN','PO OUT','PTAG','SALES','REORDER','REORDER CTN','PB PCS','PB CTN','RP','KEBTOKO','STD PKM','STD DSI','CEK','MAX PB (xPKM)','SL','STOCK OUT','DSI STK','KEB','PKM2','KET Promo','Jenis Promo','Awal Promo','Akhir Promo','Protect'];
+ const protectSet=new Set(allRows('protect').map(o=>key(value(o,'PLU','PRDCD'))).filter(Boolean));
  const out=[];let processed=0;
  const tags=new Set(['E','D','S','L','']);
  for(const [id,p] of prodMap){
@@ -325,6 +328,7 @@ function buildMasterPB(processDate=new Date(),onProgress=()=>{}){
   const frac=num(value(p,'FRAC')),acost=num(value(p,'ACOST'));
   const h=hr.get(id)||{},hp=hpg.get(id)||{},pg=par.get(id)||{};
   const fk=value(h,'BARU','FK');
+  leadById.set(id,text(value(sup.get(key(value(h,'SUPCO')||value(p,'SUPCO')))||{},'LEAD')));
   const pkm=num(value(st,'MAX','QTY_MAX'));
   const lpp=num(value(lppMap.get(id)||{},'QTY_LPP'));
   const mean=num(value(hp,'MEAN'));
@@ -352,11 +356,11 @@ function buildMasterPB(processDate=new Date(),onProgress=()=>{}){
   const dsiStk=avg>0?(lpp+poOut+pbPcs)/(avg/30):0;
   const kebRatio=keb>0?(lpp+poOut+pbPcs)/keb:0;
   const pkmRatio=pkm>0?(lpp+poOut+pbPcs)/pkm:0;
-  out.push([id,value(p,'DESC2','DESC'),zona,[value(st,'LT'),value(st,'RAK'),value(st,'BAR'),value(st,'CELL')].map(text).join('-').replace(/^-+|-+$/g,''),frac,acost,value(h,'KDSB'),catCode,fk,pkm,lpp,mean,poOut,tag,avg,reorder,reorderCtn,pbPcs,pbCtn,rp,keb,stdPkm,stdDsiQty,check,maxPb,slValue,soFlag,dsiStk,kebRatio,pkmRatio,value(pro,'KET'),value(pro,'JENIS'),value(pro,'AWAL'),value(pro,'AKHIR')]);
+  out.push([id,value(p,'DESC2','DESC'),zona,[value(st,'LT'),value(st,'RAK'),value(st,'BAR'),value(st,'CELL')].map(text).join('-').replace(/^-+|-+$/g,''),frac,acost,value(h,'KDSB'),catCode,fk,pkm,lpp,mean,poOut,tag,avg,reorder,reorderCtn,pbPcs,pbCtn,rp,keb,stdPkm,stdDsiQty,check,maxPb,slValue,soFlag,dsiStk,kebRatio,pkmRatio,value(pro,'KET'),value(pro,'JENIS'),value(pro,'AWAL'),value(pro,'AKHIR'),protectSet.has(id)?'Protect HO':'Non Protect']);
   processed++;if(processed%500===0)onProgress('Menghitung item MASTER PB',Math.min(90,10+processed/Math.max(1,prodMap.size)*80));
  }
  out.sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en',{numeric:true}));
- return {headers,rows:out,processDate:day};
+ return {headers,rows:out,processDate:day,leadById};
 }
 
 // ===== MASTER PB: penulis XLSX (tabel, format kolom, rata teks, rumus R:AD) =====
@@ -367,8 +371,8 @@ function masterPbBuildZip(result){
  // Indeks style (cellXfs) di styles.xml di bawah.
  const S={GEN:0,HEAD:1,TXT_C:2,GEN_L:3,GEN_C:4,DATE:5,PCT:6,NUM:7};
  // Peta style per kolom (urutan sama dengan headers).
- const colStyle=[S.TXT_C,S.GEN_L,S.TXT_C,S.TXT_C,S.NUM,S.NUM,S.TXT_C,S.GEN_C,S.GEN_C,S.NUM,S.NUM,S.NUM,S.NUM,S.TXT_C,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.PCT,S.TXT_C,S.NUM,S.NUM,S.NUM,S.GEN_L,S.GEN_L,S.DATE,S.DATE];
- const widths=[13,48,8,20,8,13,10,10,7,12,12,12,12,8,12,10,12,14,14,18,12,12,12,14,15,10,12,12,12,12,18,18,14,14];
+ const colStyle=[S.TXT_C,S.GEN_L,S.TXT_C,S.TXT_C,S.NUM,S.NUM,S.TXT_C,S.GEN_C,S.GEN_C,S.NUM,S.NUM,S.NUM,S.NUM,S.TXT_C,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.NUM,S.PCT,S.TXT_C,S.NUM,S.NUM,S.NUM,S.GEN_L,S.GEN_L,S.DATE,S.DATE,S.GEN_C];
+ const widths=[13,48,8,20,8,13,10,10,7,12,12,12,12,8,12,10,12,14,14,18,12,12,12,14,15,10,12,12,12,12,18,18,14,14,14];
  const fin=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
  const strCell=(ref,st,v)=>{const t=String(v??'');return t===''?`<c r="${ref}" s="${st}"/>`:`<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(t)}</t></is></c>`};
  const numCell=(ref,st,v)=>`<c r="${ref}" s="${st}"><v>${fin(v)}</v></c>`;
@@ -425,12 +429,72 @@ function masterPbBuildZip(result){
 
  return zip;
 }
+// ===== MASTER PB: 4 file USULAN PB BARKOS (Non Protect & Protect HO/CMO; xlsx + csv) =====
+const MONTHS_LONG_ID=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+function masterPbUsulanItems(result){
+ const lead=result.leadById||new Map(),all=[];
+ for(const r of result.rows){
+  const pb=Number(r[17]);if(!(pb>0))continue;
+  all.push({id:String(r[0]),desc:String(r[1]??''),pbPcs:pb,lpp:Number(r[10])||0,pkm:Number(r[9])||0,poOut:Number(r[12])||0,reorder:Number(r[15])||0,lead:lead.get(String(r[0]))||'',frac:Number(r[4])||0,keb:Number(r[20])||0,rp:Number(r[19])||0,protect:r[34]==='Protect HO'});
+ }
+ // Urut dari nilai Rp PB terbesar (sama dengan contoh file); Rp sama → urutan PRDCD.
+ all.sort((a,b)=>(b.rp-a.rp)||a.id.localeCompare(b.id,'en',{numeric:true}));
+ return {nonProtect:all.filter(x=>!x.protect),protectHo:all.filter(x=>x.protect)};
+}
+function masterPbUsulanCsv(items){
+ const lines=['GDG,PLU,DESC,PCS,NAMA DC,KET'];
+ for(const x of items)lines.push(['G113',x.id,x.desc,x.pbPcs,'STL','Usulan PB Barkos'].map(csvCell).join(','));
+ return new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'});
+}
+async function masterPbUsulanXlsx(items,date){
+ const dLong=`${String(date.getDate()).padStart(2,'0')} ${MONTHS_LONG_ID[date.getMonth()]} ${date.getFullYear()}`;
+ const str=(ref,st,v)=>{const t=String(v??'');return t===''?`<c r="${ref}" s="${st}"/>`:`<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(t)}</t></is></c>`};
+ const nm=(ref,st,v)=>`<c r="${ref}" s="${st}"><v>${Number.isFinite(Number(v))?Number(v):0}</v></c>`;
+ const head=['CAB','KD GUD','PRDCD','DESC','QTY PB','STOCK','PKM','OUT','REORDER/MINOR','LEADTIME','FRAC','KEB TOKO','KETERANGAN'];
+ const hs=[4,4,4,4,5,6,6,6,6,6,6,6,6];
+ const x=[`<row r="1">${str('A1',1,'USULAN PB MANUAL ATAS ITEM STOK OUT DC')}</row>`,`<row r="2">${str('A2',1,'DC BGR1, '+dLong)}</row>`,
+  `<row r="5">${head.map((h,i)=>str(String.fromCharCode(65+i)+'5',hs[i],h)).join('')}</row>`];
+ items.forEach((it,i)=>{const r=6+i;x.push(`<row r="${r}">${str('A'+r,7,'BGR1')}${str('B'+r,7,'STL')}${str('C'+r,7,it.id)}${str('D'+r,7,it.desc)}${nm('E'+r,8,it.pbPcs)}${nm('F'+r,8,it.lpp)}${nm('G'+r,8,it.pkm)}${nm('H'+r,8,it.poOut)}${nm('I'+r,8,it.reorder)}${str('J'+r,8,it.lead)}${nm('K'+r,7,it.frac)}${nm('L'+r,7,it.keb)}${str('M'+r,7,'USULAN PB MANUAL ATAS STOCK OUT DC')}</row>`)});
+ const last=5+items.length;
+ const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+ const W=[null,8.29,9.57,61.29,7.71,10.29,9.57,7.57,17.71,10.29,6.14,16.43,47.14];
+ const cols=W.map((w,i)=>w?`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`:'').join('');
+ const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet ${NS}><dimension ref="A1:M${last}"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultColWidth="9.140625" defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${x.join('')}</sheetData><autoFilter ref="A5:M${Math.max(5,last)}"/><pageMargins left="0.75" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/></worksheet>`;
+ const xf=(n,f,fi,b,al)=>`<xf numFmtId="${n}" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${al}</xf>`;
+ const vc='<alignment vertical="center"/>',cc='<alignment horizontal="center" vertical="center"/>';
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font><font><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF92D050"/><bgColor rgb="FF000000"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor rgb="FF000000"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9">${[xf(0,0,0,0,vc),xf(0,1,0,0,vc),xf(0,2,0,0,vc),xf(43,2,0,0,vc),xf(0,2,0,1,cc),xf(0,2,2,1,cc),xf(0,2,3,1,cc),xf(0,0,0,1,vc),xf(38,0,0,1,vc)].join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+ const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const zip=new JSZip();
+ zip.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
+ zip.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+ zip.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook ${NS}><bookViews><workbookView activeTab="0"/></bookViews><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Sheet1!$A$5:$M$${Math.max(5,last)}</definedName></definedNames><calcPr calcId="191029"/></workbook>`);
+ zip.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`);
+ zip.file('xl/styles.xml',styles);zip.file('xl/worksheets/sheet1.xml',sheet);
+ return zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+// Nama file mengikuti format: tanggal tanpa tanda "[ ]".
+function masterPbUsulanNames(date){
+ const dd=String(date.getDate()).padStart(2,'0'),mm=String(date.getMonth()+1).padStart(2,'0'),yyyy=String(date.getFullYear());
+ const long=`${dd} ${MONTHS_LONG_ID[date.getMonth()]} ${yyyy}`,compact=`${dd}${mm}${yyyy}`;
+ return {xlsx:`BGR1 - USULAN PB BARKOS ${yyyy} - ${long}.xlsx`,csv:`G113 Usulan PB ${compact}.csv`,xlsxCmo:`BGR1 - (CMO) USULAN PB BARKOS ${yyyy} - ${long}.xlsx`,csvCmo:`G113 Usulan PB ${compact} (CMO).csv`};
+}
+async function masterPbDownloadUsulan(result,date){
+ const g=masterPbUsulanItems(result),n=masterPbUsulanNames(date),made=[],skipped=[];
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const jobs=[[g.nonProtect,n.xlsx,n.csv,'Non Protect'],[g.protectHo,n.xlsxCmo,n.csvCmo,'Protect HO']];
+ for(const [items,xName,cName,label] of jobs){
+  if(!items.length){skipped.push(label);continue}
+  downloadBlob(xName,await masterPbUsulanXlsx(items,date));await sleep(600);
+  downloadBlob(cName,masterPbUsulanCsv(items));await sleep(600);made.push(label+' '+items.length+' item');
+ }
+ return {made,skipped};
+}
 async function runMasterPB(){
  if(!beginProcess('masterPbBtn'))return;
  setStatus('Menyiapkan sumber dan menghitung MASTER PB…',false,true);updateHomeProgress('Memuat pustaka Excel…',null,true);
  try{
   await checkItemEnsureXLSX();await new Promise(r=>setTimeout(r,20));
-  const required=['prod','stm113','hrgbeli','hpg','par113','pom113','lppplano'];
+  const required=['prod','stm113','hrgbeli','hpg','par113','pom113','lppplano','protect','supmast'];
   const missing=required.filter(role=>!hasRole(role));if(missing.length)throw Error('File wajib MASTER PB belum lengkap: '+missing.map(role=>ROLES.find(x=>x[0]===role)?.[1]||role).join(', ')+'.');
   updateHomeProgress('Menghitung PB PCS, PB CTN, dan RP…',5,true);
   const result=buildMasterPB(new Date(),(label,pct)=>updateHomeProgress(label,pct,true));
@@ -442,7 +506,10 @@ async function runMasterPB(){
   updateHomeProgress('Menyiapkan file Excel MASTER PB…',95,true);
   const d=new Date(),dd=String(d.getDate()).padStart(2,'0'),mmm=MONTHS_ID[d.getMonth()],yy=String(d.getFullYear()).slice(-2);
   downloadBlob(`MASTER PB ${dd} ${mmm} ${yy}.xlsx`,outBlob);
-  updateHomeProgress('MASTER PB selesai',100,true);setStatus('MASTER PB berhasil dibuat',false);
+  updateHomeProgress('Menyiapkan file USULAN PB BARKOS…',97,true);
+  const usulan=await masterPbDownloadUsulan(result,d);
+  updateHomeProgress('MASTER PB selesai',100,true);
+  setStatus('MASTER PB berhasil dibuat'+(usulan.made.length?' • USULAN PB BARKOS: '+usulan.made.join(', '):'')+(usulan.skipped.length?' • tanpa file untuk '+usulan.skipped.join(', ')+' (tidak ada qty PB > 0)':''),false);
  }catch(e){console.error('MASTER PB:',e);setStatus(e.message||'Terjadi kesalahan saat membuat MASTER PB.',true);updateHomeProgress('MASTER PB gagal',100,true)}
  finally{endProcess();setTimeout(()=>updateHomeProgress('',0,false),4000)}
 }
@@ -629,7 +696,7 @@ $('filePicker').addEventListener('change',e=>{addFiles(e.target.files);e.target.
 const PROCESS_CHECKS={
  poExpiredBtn:['prod','pom113','seas','seasonalbook'],
  masterBtn:['prod','stm113','stm294','stm295','hrgbeli','supmast','hpg','protect','datawhs','par113','par294','par295','seas','itemdepo','itemwhk','pom113','pom294','pom295','pou113','pou294','pou295','keb','nataru','promo','history','stockout'],
- masterPbBtn:['prod','stm113','hrgbeli','hpg','par113','pom113','lppplano'],
+ masterPbBtn:['prod','stm113','hrgbeli','hpg','par113','pom113','lppplano','protect','supmast'],
  stockOutBtn:['stockout','stockoutbook'],
  slSupplierBtn:['prod','stm113','pom113','slsupplierbook'],
  rekapSupplierBtn:['lrbpbsupplier','rekapsupplierbook'],
@@ -2548,7 +2615,7 @@ async function HloadLocalScript(src,ready){
  if(ready())return;
  await new Promise((resolve,reject)=>{
   const script=document.createElement('script');
-  script.src=new URL(src+'?v=5.1.5',document.baseURI).href;
+  script.src=new URL(src+'?v=5.1.7',document.baseURI).href;
   script.async=true;
   script.onload=resolve;
   script.onerror=()=>reject(Error('Gagal memuat '+src+'. Periksa file aplikasi atau cache Service Worker.'));
@@ -2686,7 +2753,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 
 
-/* ALOKASI RAW — modul terisolasi (v5.1.5).
+/* ALOKASI RAW — modul terisolasi (v5.1.7).
    Dipindahkan dari alokasi-raw.js dan dibungkus dalam IIFE sendiri: semua nama fungsi/variabel di bawah ini
    hanya hidup di dalam bagian ini, sehingga tidak bertabrakan dengan modul lain di app.js.
    Sumber data (tanpa upload sendiri, semua lewat Daftar File):
@@ -2844,7 +2911,7 @@ function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 
-/* SIDEBAR DAFTAR FILE — modul terisolasi (v5.1.5).
+/* SIDEBAR DAFTAR FILE — modul terisolasi (v5.1.7).
    Layar lebar (>=1280px): Daftar File tampil sebagai sidebar tetap di kiri (bukan popup) dan halaman utama bergeser ke kanan;
    sidebar bisa dikecilkan ke samping. Layar yang lebih kecil tetap memakai dialog popup seperti sebelumnya. */
 (function(){

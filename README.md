@@ -1,3 +1,15 @@
+## v5.1.7 — 4 file USULAN PB BARKOS dari MASTER PB
+- Setelah MASTER PB selesai, aplikasi ikut mengunduh 4 file untuk item dengan PB PCS > 0:
+  - Non Protect: `BGR1 - USULAN PB BARKOS YYYY - DD MMMM YYYY.xlsx` dan `G113 Usulan PB DDMMYYYY.csv`.
+  - Protect HO: `BGR1 - (CMO) USULAN PB BARKOS YYYY - DD MMMM YYYY.xlsx` dan `G113 Usulan PB DDMMYYYY (CMO).csv`.
+- Urutan baris: nilai Rp PB terbesar dulu. LEADTIME diambil dari SUPMAST (kolom LEAD). File SUPMAST kini wajib untuk MASTER PB.
+- Penanda versi halaman, JavaScript, manifest, dan cache Service Worker dinaikkan ke v5.1.7.
+
+## v5.1.6 — Kolom Protect pada MASTER PB
+- Menambahkan kolom "Protect" di paling akhir sheet DATA (kolom AI). Isinya "Protect HO" jika PRDCD ada di Protect.csv, dan "Non Protect" jika tidak ada.
+- File PROTECT kini termasuk file wajib MASTER PB.
+- Penanda versi halaman, JavaScript, manifest, dan cache Service Worker dinaikkan ke v5.1.6.
+
 ## v5.1.5 — Perbaikan kotak pada teks glitch header
 - Menghilangkan kotak di belakang teks COMMAND CENTER. Penyebabnya garis scan yang menutupi seluruh kotak teks dan glow teks yang ikut membentuk pecahan warna. Sekarang garis scan hanya berada di dalam huruf dan glow dibuat dengan drop-shadow yang mengikuti bentuk huruf.
 - Penanda versi halaman, JavaScript, manifest, dan cache Service Worker dinaikkan ke v5.1.5.

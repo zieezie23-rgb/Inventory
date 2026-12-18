@@ -317,7 +317,7 @@ function buildMasterPB(processDate=new Date(),onProgress=()=>{}){
  const cmoRows=allRows('cmo');
  const cmoSupcoSet=new Set(cmoRows.map(o=>text(value(o,'SUPCO')).toUpperCase()).filter(Boolean));
  if(!cmoSupcoSet.size)throw Error('File CMO.csv belum memiliki daftar SUPCO yang valid.');
- log.push(`CMO: ${cmoSupcoSet.size} kode SUPCO digunakan untuk menentukan Protect HO.`);
+ // Daftar CMO berhasil dimuat; klasifikasi Protect ditentukan dari SUPCO item.
  const out=[];let processed=0;
  const tags=new Set(['E','D','S','L','']);
  for(const [id,p] of prodMap){

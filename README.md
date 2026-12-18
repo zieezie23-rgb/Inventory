@@ -1,4 +1,4 @@
-## v5.1.8 — Klasifikasi Protect MASTER PB berdasarkan SUPCO CMO
+## v5.1.9 — Klasifikasi Protect MASTER PB berdasarkan SUPCO CMO
 
 - Menambahkan sumber `CMO.csv` ke daftar file Inventory pada kategori **Bahan**.
 - MASTER PB mewajibkan file CMO.csv dan membaca daftar kode pada kolom `SUPCO`.

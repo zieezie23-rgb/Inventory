@@ -1,8 +1,8 @@
-/* Inventory application logic — v5.1.7 */
+/* Inventory application logic — v5.1.8 */
 'use strict';
 const ROLES=[
  ['prod','PRODMAST — Master barang','PRODMAST'],['stm113','STM G113','STM'],['stm294','STM G294','STM'],['stm295','STM G295','STM'],
- ['hrgbeli','HRGBELI — Harga beli','HRGBELI'],['supmast','SUPMAST — Supplier','SUPMAST'],['hpg','HPG G113','HPG'],['protect','PROTECT — Proteksi','PROTECT'],['datawhs','DATAWHS — Gudang / station','DATAWHS'],
+ ['hrgbeli','HRGBELI — Harga beli','HRGBELI'],['supmast','SUPMAST — Supplier','SUPMAST'],['hpg','HPG G113','HPG'],['cmo','CMO — Daftar SUPCO Protect HO','CMO'],['protect','PROTECT — Proteksi','PROTECT'],['datawhs','DATAWHS — Gudang / station','DATAWHS'],
  ['par113','PAR G113 — Penjualan','PAR'],['par294','PAR G294 — Penjualan','PAR'],['par295','PAR G295 — Penjualan','PAR'],['seas','SEAS — Seasonal (Master Stock)','SEAS'],['seasonalbook','Laporan Harian Seasonal — PO EXPIRED','SEASONALBOOK'],['itempar','ITEMPAR — Keterangan (opsional)','ITEMPAR'],['itemdepo','ITEMDEPO — Item depo','ITEMDEPO'],['itemwhk','ITEMWHK — Item WHK','ITEMWHK'],
  ['pom113','POM G113 — PO / BPB','POM'],['pom294','POM G294 — PO / BPB','POM'],['pom295','POM G295 — PO / BPB','POM'],['pou113','POU G113 — PO outstanding','POU'],['pou294','POU G294 — PO outstanding','POU'],['pou295','POU G295 — PO outstanding','POU'],['keb','KEB — KEB / toko','KEB'],['nataru','NATARU','NATARU'],['promo','PROMO — Data promosi','PROMO'],['history','LaporanHistoryTag — TGL_AKHIR','HISTORY'],['lppplano','LaporanLPPvsPlano — Stock Akhir','LPPVSPLANO'],['reg','REG G113','REG'],['stockout','LaporanStokOutDCINew — STOCK_OUT Y','STOCKOUT'],['stockoutbook','Stock Out DC — file terakhir (.xlsx)','STOCKOUTBOOK'],['slsupplierbook','SL Supplier — file terakhir (.xlsx)','SLSUPPLIERBOOK'],['rekapsupplierbook','Rekap Supplier — file terakhir (.xlsx)','REKAPSUPPLIERBOOK'],['lrbpbsupplier','LRBPB_SUPPLIER — transaksi BPB supplier','LRBPBSUPPLIER'],['brd','File BRD — semua file yang diunggah','BRD'],['rawplu','PLU — Raw Material','PLU'],['rawdisplay','Planogram Display — Raw Material','DISPLAY'],['rawstorage','Planogram Storage — Raw Material','STORAGE'],['alktarget','Target — Alokasi Raw','TARGET'],['alkplan','Plan — Alokasi Raw','PLAN']
 ];
@@ -41,13 +41,13 @@ function dateVal(v){let s=text(v);if(!s)return null;let m=s.match(/^(\d{1,2})[\/
 function dateStr(v){const d=v instanceof Date?v:dateVal(v);if(!d)return '';return `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}/${d.getFullYear()}`}
 function latestDate(a,b){const da=dateVal(a),db=dateVal(b);if(!da)return b||'';if(!db)return a||'';return db>da?b:a}
 function warehouseFromPath(file){const path=String(file.webkitRelativePath||file.relativePath||'').replace(/\\/g,'/');const m=path.match(/(?:^|\/)(G113|G294|G295)(?:\/|$)/i);return m?m[1].toUpperCase():''}
-function roleGuess(file){const n=norm(file.name);const rel=norm(file.webkitRelativePath||file.relativePath||'');const wh=warehouseFromPath(file)||(rel.match(/(?:^|_)(G113|G294|G295)(?:_|$)/)||n.match(/(?:^|_)(G113|G294|G295)(?:_|$)/)||[])[1]||'';if(/\.XLSX$/i.test(file.name)&&(n.includes('REKAP_SUPPLIER')||n.includes('REKAPSUPPLIER')))return 'rekapsupplierbook';if(/\.XLSX$/i.test(file.name)&&(n.includes('SL_SUPPLIER')||n.includes('SERVICE_LEVEL_SUPPLIER')))return 'slsupplierbook';if(n.includes('LRBPB_SUPPLIER')||n.includes('LRBPBSUPPLIER'))return 'lrbpbsupplier';if(/\.BRD$/i.test(file.name))return 'brd';if(/\.XLSX$/i.test(file.name)&&n.includes('STOCK_OUT_DC')||/\.XLSX$/i.test(file.name)&&n.includes('STOCK_OUT'))return 'stockoutbook';if(/\.XLSX$/i.test(file.name)&&n.includes('STOCKOUTDC'))return 'stockoutbook';if(n.includes('LAPORANSTOKOUTDCI')||n.includes('STOCKOUTDCINEW'))return 'stockout';if(n.includes('HISTORYTAG')||n.includes('LAPORANHISTORY')||n.includes('TGL_AKHIR'))return 'history';if(n.includes('LPPVSPLANO')||n.includes('LAPORANLPP'))return 'lppplano';if(/^(?:REG|PRG)\d{4}(?:_(?:CSV|TXT|XLSX|XLS|XLSM|XLSB))?$/.test(n)||/(^|_)(REG|PRG)(_|$)/.test(n))return 'reg';if(n.includes('PRODMAST'))return 'prod';if(n.includes('STM')||n.includes('STOCK')){if(wh==='G294')return 'stm294';if(wh==='G295')return 'stm295';if(wh==='G113')return 'stm113';return 'stm113'}if(n.includes('HRGBELI'))return 'hrgbeli';if(n.includes('SUPMAST'))return 'supmast';if(n.startsWith('HPG'))return 'hpg';if(n.includes('PROTECT'))return 'protect';if(n.includes('DATAWHS'))return 'datawhs';if(n.includes('ITEMDEPO'))return 'itemdepo';if(n.includes('ITEMWHK'))return 'itemwhk';if(n.includes('ITEMPAR'))return 'itempar';if(n.includes('PAR')){if(wh==='G294')return 'par294';if(wh==='G295')return 'par295';return 'par113'}if(/\.XLSX$/i.test(file.name)&&n.includes('LAPORAN')&&n.includes('SEASONAL'))return 'seasonalbook';if(n.includes('SEAS'))return 'seas';if(n.includes('POM')){if(wh==='G294')return 'pom294';if(wh==='G295')return 'pom295';return 'pom113'}if(n.includes('POU')){if(wh==='G113')return 'pou113';if(wh==='G295')return 'pou295';return 'pou294'}if(n.includes('KEB'))return 'keb';if(n.includes('NATARU'))return 'nataru';if(n.includes('PROMO'))return 'promo';return ''}
+function roleGuess(file){const n=norm(file.name);const rel=norm(file.webkitRelativePath||file.relativePath||'');const wh=warehouseFromPath(file)||(rel.match(/(?:^|_)(G113|G294|G295)(?:_|$)/)||n.match(/(?:^|_)(G113|G294|G295)(?:_|$)/)||[])[1]||'';if(/\.XLSX$/i.test(file.name)&&(n.includes('REKAP_SUPPLIER')||n.includes('REKAPSUPPLIER')))return 'rekapsupplierbook';if(/\.XLSX$/i.test(file.name)&&(n.includes('SL_SUPPLIER')||n.includes('SERVICE_LEVEL_SUPPLIER')))return 'slsupplierbook';if(n.includes('LRBPB_SUPPLIER')||n.includes('LRBPBSUPPLIER'))return 'lrbpbsupplier';if(/\.BRD$/i.test(file.name))return 'brd';if(/\.XLSX$/i.test(file.name)&&n.includes('STOCK_OUT_DC')||/\.XLSX$/i.test(file.name)&&n.includes('STOCK_OUT'))return 'stockoutbook';if(/\.XLSX$/i.test(file.name)&&n.includes('STOCKOUTDC'))return 'stockoutbook';if(n.includes('LAPORANSTOKOUTDCI')||n.includes('STOCKOUTDCINEW'))return 'stockout';if(n.includes('HISTORYTAG')||n.includes('LAPORANHISTORY')||n.includes('TGL_AKHIR'))return 'history';if(n.includes('LPPVSPLANO')||n.includes('LAPORANLPP'))return 'lppplano';if(/^(?:REG|PRG)\d{4}(?:_(?:CSV|TXT|XLSX|XLS|XLSM|XLSB))?$/.test(n)||/(^|_)(REG|PRG)(_|$)/.test(n))return 'reg';if(n.includes('PRODMAST'))return 'prod';if(n.includes('STM')||n.includes('STOCK')){if(wh==='G294')return 'stm294';if(wh==='G295')return 'stm295';if(wh==='G113')return 'stm113';return 'stm113'}if(n.includes('HRGBELI'))return 'hrgbeli';if(n.includes('SUPMAST'))return 'supmast';if(n.startsWith('HPG'))return 'hpg';if(n.includes('CMO'))return 'cmo';if(n.includes('PROTECT'))return 'protect';if(n.includes('DATAWHS'))return 'datawhs';if(n.includes('ITEMDEPO'))return 'itemdepo';if(n.includes('ITEMWHK'))return 'itemwhk';if(n.includes('ITEMPAR'))return 'itempar';if(n.includes('PAR')){if(wh==='G294')return 'par294';if(wh==='G295')return 'par295';return 'par113'}if(/\.XLSX$/i.test(file.name)&&n.includes('LAPORAN')&&n.includes('SEASONAL'))return 'seasonalbook';if(n.includes('SEAS'))return 'seas';if(n.includes('POM')){if(wh==='G294')return 'pom294';if(wh==='G295')return 'pom295';return 'pom113'}if(n.includes('POU')){if(wh==='G113')return 'pou113';if(wh==='G295')return 'pou295';return 'pou294'}if(n.includes('KEB'))return 'keb';if(n.includes('NATARU'))return 'nataru';if(n.includes('PROMO'))return 'promo';return ''}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function fileGroup(f){const n=norm(f.name);if(['stockoutbook','slsupplierbook','rekapsupplierbook','seasonalbook'].includes(f.guess)||/STOCK_OUT_DC|SERVICE_LEVEL_SUPPLIER|REKAP_SUPPLIER|LAPORAN.*SEASONAL/.test(n))return 'update';if(/LRBPB_SUPPLIER|LAPORANSTOCKOUTDCINEW|LAPORANSTOKOUTDCINEW|LAPORANHISTORYTAG/.test(n)||['lrbpbsupplier','stockout','history','lppplano','rawdisplay','rawstorage'].includes(f.guess))return 'lwa';if(/ITEM_DEPO|ITEMDEPO|ITEM_WH(K|K)|ITEMWHK|\bKEB\b|NATARU|PROMO|DATA_WHS|DATAWHS/.test(n)||['itemdepo','itemwhk','keb','nataru','promo','datawhs','rawplu','seas','alktarget','alkplan'].includes(f.guess))return 'bahan';const gm=n.match(/G(\d{3})/);if(gm&&gm[1]!=='113')return 'depo';return 'daily'}
 const ROLE_GROUP={
  prod:'daily',stm113:'daily',hrgbeli:'daily',supmast:'daily',hpg:'daily',protect:'daily',par113:'daily',pom113:'daily',
  stm294:'daily',stm295:'daily',par294:'daily',par295:'daily',pom294:'daily',pom295:'daily',pou113:'daily',pou294:'daily',pou295:'daily',
- datawhs:'bahan',itempar:'bahan',itemdepo:'bahan',itemwhk:'bahan',keb:'bahan',nataru:'bahan',promo:'bahan',seas:'bahan',seasonalbook:'update',
+ datawhs:'bahan',cmo:'bahan',itempar:'bahan',itemdepo:'bahan',itemwhk:'bahan',keb:'bahan',nataru:'bahan',promo:'bahan',seas:'bahan',seasonalbook:'update',
  history:'lwa',lppplano:'lwa',stockout:'lwa',lrbpbsupplier:'lwa',reg:'daily',stockoutbook:'update',slsupplierbook:'update',rekapsupplierbook:'update',brd:'daily',rawplu:'bahan',rawdisplay:'lwa',rawstorage:'lwa',alktarget:'bahan',alkplan:'bahan'
 };
 const OPTIONAL_ROLES=new Set(['itempar','brd']);
@@ -314,7 +314,10 @@ function buildMasterPB(processDate=new Date(),onProgress=()=>{}){
   }
  }
  const headers=['PRDCD','DESC','ZONA','ALAMAT','FRAC','ACOST','KDSB','CATCODE','FK','PKM','LPP','MEAN','PO OUT','PTAG','SALES','REORDER','REORDER CTN','PB PCS','PB CTN','RP','KEBTOKO','STD PKM','STD DSI','CEK','MAX PB (xPKM)','SL','STOCK OUT','DSI STK','KEB','PKM2','KET Promo','Jenis Promo','Awal Promo','Akhir Promo','Protect'];
- const protectSet=new Set(allRows('protect').map(o=>key(value(o,'PLU','PRDCD'))).filter(Boolean));
+ const cmoRows=allRows('cmo');
+ const cmoSupcoSet=new Set(cmoRows.map(o=>text(value(o,'SUPCO')).toUpperCase()).filter(Boolean));
+ if(!cmoSupcoSet.size)throw Error('File CMO.csv belum memiliki daftar SUPCO yang valid.');
+ log.push(`CMO: ${cmoSupcoSet.size} kode SUPCO digunakan untuk menentukan Protect HO.`);
  const out=[];let processed=0;
  const tags=new Set(['E','D','S','L','']);
  for(const [id,p] of prodMap){
@@ -328,6 +331,7 @@ function buildMasterPB(processDate=new Date(),onProgress=()=>{}){
   const frac=num(value(p,'FRAC')),acost=num(value(p,'ACOST'));
   const h=hr.get(id)||{},hp=hpg.get(id)||{},pg=par.get(id)||{};
   const fk=value(h,'BARU','FK');
+  const itemSupco=text(value(h,'SUPCO')||value(p,'SUPCO')).toUpperCase();
   leadById.set(id,text(value(sup.get(key(value(h,'SUPCO')||value(p,'SUPCO')))||{},'LEAD')));
   const pkm=num(value(st,'MAX','QTY_MAX'));
   const lpp=num(value(lppMap.get(id)||{},'QTY_LPP'));
@@ -356,7 +360,7 @@ function buildMasterPB(processDate=new Date(),onProgress=()=>{}){
   const dsiStk=avg>0?(lpp+poOut+pbPcs)/(avg/30):0;
   const kebRatio=keb>0?(lpp+poOut+pbPcs)/keb:0;
   const pkmRatio=pkm>0?(lpp+poOut+pbPcs)/pkm:0;
-  out.push([id,value(p,'DESC2','DESC'),zona,[value(st,'LT'),value(st,'RAK'),value(st,'BAR'),value(st,'CELL')].map(text).join('-').replace(/^-+|-+$/g,''),frac,acost,value(h,'KDSB'),catCode,fk,pkm,lpp,mean,poOut,tag,avg,reorder,reorderCtn,pbPcs,pbCtn,rp,keb,stdPkm,stdDsiQty,check,maxPb,slValue,soFlag,dsiStk,kebRatio,pkmRatio,value(pro,'KET'),value(pro,'JENIS'),value(pro,'AWAL'),value(pro,'AKHIR'),protectSet.has(id)?'Protect HO':'Non Protect']);
+  out.push([id,value(p,'DESC2','DESC'),zona,[value(st,'LT'),value(st,'RAK'),value(st,'BAR'),value(st,'CELL')].map(text).join('-').replace(/^-+|-+$/g,''),frac,acost,value(h,'KDSB'),catCode,fk,pkm,lpp,mean,poOut,tag,avg,reorder,reorderCtn,pbPcs,pbCtn,rp,keb,stdPkm,stdDsiQty,check,maxPb,slValue,soFlag,dsiStk,kebRatio,pkmRatio,value(pro,'KET'),value(pro,'JENIS'),value(pro,'AWAL'),value(pro,'AKHIR'),cmoSupcoSet.has(itemSupco)?'Protect HO':'Non Protect']);
   processed++;if(processed%500===0)onProgress('Menghitung item MASTER PB',Math.min(90,10+processed/Math.max(1,prodMap.size)*80));
  }
  out.sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en',{numeric:true}));
@@ -494,7 +498,7 @@ async function runMasterPB(){
  setStatus('Menyiapkan sumber dan menghitung MASTER PB…',false,true);updateHomeProgress('Memuat pustaka Excel…',null,true);
  try{
   await checkItemEnsureXLSX();await new Promise(r=>setTimeout(r,20));
-  const required=['prod','stm113','hrgbeli','hpg','par113','pom113','lppplano','protect','supmast'];
+  const required=['prod','stm113','hrgbeli','hpg','par113','pom113','lppplano','cmo','supmast'];
   const missing=required.filter(role=>!hasRole(role));if(missing.length)throw Error('File wajib MASTER PB belum lengkap: '+missing.map(role=>ROLES.find(x=>x[0]===role)?.[1]||role).join(', ')+'.');
   updateHomeProgress('Menghitung PB PCS, PB CTN, dan RP…',5,true);
   const result=buildMasterPB(new Date(),(label,pct)=>updateHomeProgress(label,pct,true));
@@ -696,7 +700,7 @@ $('filePicker').addEventListener('change',e=>{addFiles(e.target.files);e.target.
 const PROCESS_CHECKS={
  poExpiredBtn:['prod','pom113','seas','seasonalbook'],
  masterBtn:['prod','stm113','stm294','stm295','hrgbeli','supmast','hpg','protect','datawhs','par113','par294','par295','seas','itemdepo','itemwhk','pom113','pom294','pom295','pou113','pou294','pou295','keb','nataru','promo','history','stockout'],
- masterPbBtn:['prod','stm113','hrgbeli','hpg','par113','pom113','lppplano','protect','supmast'],
+ masterPbBtn:['prod','stm113','hrgbeli','hpg','par113','pom113','lppplano','cmo','supmast'],
  stockOutBtn:['stockout','stockoutbook'],
  slSupplierBtn:['prod','stm113','pom113','slsupplierbook'],
  rekapSupplierBtn:['lrbpbsupplier','rekapsupplierbook'],
@@ -2615,7 +2619,7 @@ async function HloadLocalScript(src,ready){
  if(ready())return;
  await new Promise((resolve,reject)=>{
   const script=document.createElement('script');
-  script.src=new URL(src+'?v=5.1.7',document.baseURI).href;
+  script.src=new URL(src+'?v=5.1.8',document.baseURI).href;
   script.async=true;
   script.onload=resolve;
   script.onerror=()=>reject(Error('Gagal memuat '+src+'. Periksa file aplikasi atau cache Service Worker.'));
@@ -2753,7 +2757,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 
 
-/* ALOKASI RAW — modul terisolasi (v5.1.7).
+/* ALOKASI RAW — modul terisolasi (v5.1.8).
    Dipindahkan dari alokasi-raw.js dan dibungkus dalam IIFE sendiri: semua nama fungsi/variabel di bawah ini
    hanya hidup di dalam bagian ini, sehingga tidak bertabrakan dengan modul lain di app.js.
    Sumber data (tanpa upload sendiri, semua lewat Daftar File):
@@ -2911,7 +2915,7 @@ function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 
-/* SIDEBAR DAFTAR FILE — modul terisolasi (v5.1.7).
+/* SIDEBAR DAFTAR FILE — modul terisolasi (v5.1.8).
    Layar lebar (>=1280px): Daftar File tampil sebagai sidebar tetap di kiri (bukan popup) dan halaman utama bergeser ke kanan;
    sidebar bisa dikecilkan ke samping. Layar yang lebih kecil tetap memakai dialog popup seperti sebelumnya. */
 (function(){

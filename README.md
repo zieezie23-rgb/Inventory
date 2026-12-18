@@ -1,3 +1,11 @@
+## v5.1.8 — Klasifikasi Protect MASTER PB berdasarkan SUPCO CMO
+
+- Menambahkan sumber `CMO.csv` ke daftar file Inventory pada kategori **Bahan**.
+- MASTER PB mewajibkan file CMO.csv dan membaca daftar kode pada kolom `SUPCO`.
+- Kolom `Protect` pada MASTER PB menjadi `Protect HO` jika SUPCO item terdaftar di CMO.csv; selain itu `Non Protect`.
+- Klasifikasi MASTER PB tidak lagi menggunakan daftar PRDCD dari file PROTECT. File PROTECT tetap tersedia untuk modul Inventory lainnya.
+- Rumus perhitungan PB PCS, PB CTN, dan RP tidak diubah.
+
 ## v5.1.7 — 4 file USULAN PB BARKOS dari MASTER PB
 - Setelah MASTER PB selesai, aplikasi ikut mengunduh 4 file untuk item dengan PB PCS > 0:
   - Non Protect: `BGR1 - USULAN PB BARKOS YYYY - DD MMMM YYYY.xlsx` dan `G113 Usulan PB DDMMYYYY.csv`.
